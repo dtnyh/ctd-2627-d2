@@ -19,22 +19,8 @@ aside :is(b,h2,p){position:relative;z-index:1}aside p{color:#e6f2ff;max-width:35
 <path fill="#ffdb62" d="M171 32l4 13 13 4-13 4-4 13-4-13-13-4 13-4ZM489 98l3 9 9 3-9 3-3 9-3-9-9-3 9-3Z"/></svg></aside>
 <section id="box" aria-live="polite"><span>●　Chưa mở điểm danh</span><h2>Điểm danh vào học</h2><p>BCH Đoàn trường sẽ thông báo thời gian mở điểm danh. Bạn có thể xem trước các bước tham gia dưới đây.</p>
 <button class="primary" onclick="guide.showModal()">Xem hướng dẫn tham gia　→</button>
-<button id="test" onclick="demo()">Thử với hồ sơ mẫu</button>
+
 <details><summary>Nếu không tìm thấy tên trong danh sách?</summary><p>Kiểm tra lại họ tên, lớp và ngày sinh. Nếu thông tin vẫn chưa khớp, hãy liên hệ Bí thư chi đoàn để BCH kiểm tra danh sách.</p></details></section></article></main>
 <footer><div><strong>BCH Đoàn trường THPT Yên Hòa</strong><a href="mailto:bchdoantruongyh@gmail.com">bchdoantruongyh@gmail.com</a></div></footer>
 <dialog id="guide"><h2>Hướng dẫn tham gia</h2><ol><li>Khi mở điểm danh, nhập họ tên, chọn lớp và đối chiếu ngày sinh.</li><li>Kiểm tra hồ sơ rồi xác nhận điểm danh.</li><li>Vào Zoom với tên theo mẫu <b>Lớp - Họ và tên</b>. Giữ trang này mở.</li><li>Khi BCH thông báo, quay lại trang để làm bài và nộp trước hạn. Bạn có thể giữ Zoom đang chạy.</li></ol><button onclick="guide.close()">Đã hiểu</button></dialog>
-<script>
-const box=document.querySelector('#box'),guide=document.querySelector('#guide');
-function show(content){box.innerHTML='<span>Chế độ dùng thử</span>'+content+'<button id="test" onclick="location.reload()">Về trang chủ</button>'}
-function demo(){show('<h2>Xác nhận hồ sơ mẫu</h2><p>Thông tin minh họa, không ghi nhận điểm danh thật.</p><b>Nguyễn Văn An</b><br>Lớp 10A1 · 15/08/2010<button class="primary" onclick="room()">Xác nhận điểm danh thử</button>')}
-function room(){show('<h2>Phòng học Zoom</h2><p>Đây là phòng mẫu. Khi học chính thức, bạn sẽ nhận được liên kết Zoom ở bước này.</p><b>10A1 - Nguyễn Văn An</b> <button onclick="copyName(this)">Sao chép tên</button><button class="primary" onclick="quiz()">Làm thử bài thu hoạch</button>')}
-async function copyName(btn){try{await navigator.clipboard.writeText('10A1 - Nguyễn Văn An');btn.textContent='Đã sao chép'}catch{btn.textContent='Hãy chọn tên để sao chép'}}
-function quiz(){
-show('<form><h2>Bài thu hoạch mẫu</h2><p>Phần thử không lưu câu trả lời.</p><b>1. Bạn cần điểm danh khi nào?</b><label><input type="radio" name="q" required> Trước khi vào Zoom</label><label><input type="radio" name="q"> Sau khi nộp bài</label><label for="essay">2. Bạn mong muốn tham gia hoạt động Đoàn nào?</label><textarea id="essay" required placeholder="Nhập câu trả lời mẫu"></textarea><output></output><button class="primary">Nộp thử</button></form>')
-const form=box.querySelector('form');
-for(const type of ['paste','drop','copy','cut','beforeinput'])form.addEventListener(type,e=>{
-if(type==='beforeinput'&&!/Paste|Drop/.test(e.inputType))return;
-if(type==='cut'&&e.target.tagName==='TEXTAREA')return;
-e.preventDefault();form.querySelector('output').textContent='Vui lòng nhập trực tiếp, không sao chép hoặc dán nội dung.'})
-form.onsubmit=e=>{e.preventDefault();show('<h2>Đã hoàn thành bản thử</h2><p>Không có dữ liệu nào được gửi đến BCH Đoàn trường.</p>')}}
-</script></html>
+</html>
