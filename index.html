@@ -66,6 +66,19 @@ function start(d){
  add(box,'h2','Phần '+['I','II','III'][part++]+' · '+title);
  for(const i of ids){const q=d.qs[i],card=add(box,'div');card.className='question';const h=add(card,'h3');h.id='q'+i;add(h,'b','Câu '+(++num)+'. ');h.append(String(q[1]));
  const saved=d.ans[i]||'';
+ if(type==='DS' && q.slice(2,6).filter(v=>String(v??'').trim()).length===4){
+ h.style.whiteSpace='pre-line';
+ const a=/^[ĐS_]{4}$/.test(saved)?Array.from(saved):Array(4).fill('_');
+ fields[i]={get value(){return a.join('')},get complete(){return !a.includes('_')}};
+ const status=add(card,'p');status.setAttribute('aria-live','polite');
+ function progress(){status.textContent='Đã chọn '+a.filter(x=>x!=='_').length+'/4 ý · Mỗi ý đúng được ¼ số điểm của câu.'}
+ progress();
+ a.forEach((v,j)=>{
+ const label=add(card,'p','abcd'[j]+') '+q[j+2]);label.id=h.id+'part'+j;label.style.margin='18px 0 8px';
+ const group=add(card,'div');group.className='choices binary';group.setAttribute('role','group');group.setAttribute('aria-labelledby',label.id);
+ ['Đ','S'].forEach(x=>{const b=add(group,'button');b.type='button';add(b,'div',x==='Đ'?'Đúng':'Sai');b.setAttribute('aria-pressed',String(v===x));b.onclick=()=>{a[j]=x;for(const el of group.children)el.setAttribute('aria-pressed',String(el===b));progress();save()}});
+ });continue
+ }
  if(type==='TL'){const f=fields[i]=add(card,'textarea');f.value=saved;f.placeholder='Nhập câu trả lời của bạn…';f.setAttribute('aria-labelledby',h.id);continue}
  const f=fields[i]={value:saved},group=add(card,'div'),binary=type==='DS';group.className=binary?'choices binary':'choices';group.setAttribute('role','group');group.setAttribute('aria-labelledby',h.id);
  (binary?['Đ','S']:['A','B','C','D']).forEach((x,j)=>{const btn=add(group,'button');if(!binary)add(btn,'i',x);add(btn,'div',binary?(j?'Sai':'Đúng'):q[j+2]);btn.setAttribute('aria-pressed',String(saved===x));btn.onclick=()=>{f.value=x;for(const el of group.children)el.setAttribute('aria-pressed',String(el===btn));save()}});
@@ -75,10 +88,10 @@ function start(d){
  const [back,finish]=reviewBox.querySelectorAll('button');
  back.onclick=()=>reviewBox.close();finish.onclick=()=>{clearTimeout(task);send(true)};
  submitBtn.onclick=()=>{
- const total=fields.length,done=fields.filter(f=>String(f.value??'').trim().length>0).length,left=total-done;
+ const total=fields.length,done=fields.filter(f=>f.complete??(String(f.value??'').trim().length>0)).length,left=total-done;
  const [yes,no]=reviewBox.querySelectorAll('strong');yes.textContent=done;no.textContent=left;no.parentElement.classList.toggle('missing',left>0);
  const meter=reviewBox.querySelector('progress');meter.max=total||1;meter.value=done;
- reviewBox.querySelector('p').textContent=(left?'Bạn đã trả lời '+done+'/'+total+' câu. Bạn có thể quay lại để hoàn thành các câu còn trống.':'Bạn đã trả lời đủ '+total+' câu.')+' Sau khi nộp, bạn sẽ không thể sửa bài.';
+ reviewBox.querySelector('p').textContent=(left?'Bạn đã hoàn thành '+done+'/'+total+' câu. Bạn có thể quay lại để hoàn thành các câu còn thiếu ý hoặc chưa trả lời.':'Bạn đã trả lời đủ '+total+' câu.')+' Sau khi nộp, bạn sẽ không thể sửa bài.';
  reviewBox.showModal()
  };
  const end=Date.now()+Number(d.remaining)-2000;function tick(){const sec=Math.max(0,Math.ceil((end-Date.now())/1000));clock.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');if(sec<=60)clock.style.color='#bd2424';if(sec===0){clearInterval(timer);clearTimeout(task);send(true)}}
