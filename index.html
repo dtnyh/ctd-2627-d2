@@ -26,6 +26,17 @@ aside :is(b,h2,p){position:relative;z-index:1}aside p{color:#e6f2ff;max-width:35
 </style>
 <dialog id="reviewPaper" aria-labelledby="reviewTitle" aria-describedby="reviewNote"><div class="kicker">BÀI THU HOẠCH · ĐỢT 02</div><h2 id="reviewTitle">Xác nhận nộp bài</h2><div class="tally"><div><strong></strong>Đã làm</div><div><strong></strong>Chưa làm</div></div><progress aria-label="Số câu đã làm"></progress><p id="reviewNote"></p><div class="actions"><button autofocus>Quay lại làm bài</button><button class="primary">Xác nhận nộp</button></div></dialog>
 <template id="receipt"><div class="receiptTop">Bồi dưỡng cảm tình Đoàn · Đợt 02</div><div class="receiptBody"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#098364" stroke="white" stroke-width="4"/><path d="M19 32l9 9 17-18" stroke="white" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h2 tabindex="-1">Đã nộp bài thu hoạch</h2><p>Hệ thống đã ghi nhận bài làm của bạn. Bạn có thể đóng trang này.</p><small>Cảm ơn bạn đã tham gia lớp bồi dưỡng. Chúc bạn tiếp tục rèn luyện và phấn đấu trở thành đoàn viên Đoàn TNCS Hồ Chí Minh.</small><output role="status"></output></div></template>
+<style>
+body:not(.exam) > header{position:sticky;top:0;z-index:10;box-shadow:0 3px 12px #1737690a}
+body:not(.exam) #box :is(input,button,summary){scroll-margin-top:110px}
+#classNotice{width:min(92%,440px);padding:clamp(22px,5vw,32px);text-align:center;box-shadow:0 20px 60px #10244735}
+#classNotice::backdrop{background:#10244788;backdrop-filter:blur(3px)}
+#classNotice svg{display:block;margin:auto}#classNotice h2{font-size:23px;margin:16px 0 10px;letter-spacing:-.4px;text-wrap:balance}
+#classNotice p{margin:0;text-wrap:pretty}#classNotice button{float:none;min-height:46px}
+</style>
+<dialog id="classNotice" aria-labelledby="noticeTitle" aria-describedby="noticeBody">
+<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#eaf3ff"/><g stroke="#155eca" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cx="28" cy="28" r="15"/><path d="M28 19v10l6 3"/></g></svg>
+<h2 id="noticeTitle"></h2><p id="noticeBody"></p><form method="dialog"><button autofocus class="primary">Đã hiểu</button></form></dialog>
 <dialog id="guide"><h2>Hướng dẫn tham gia</h2><ol><li>Khi mở điểm danh, nhập họ tên, chọn lớp và đối chiếu ngày sinh.</li><li>Kiểm tra hồ sơ rồi xác nhận điểm danh.</li><li>Vào Zoom với tên theo mẫu <b>Lớp - Họ và tên</b>. Giữ trang này mở.</li><li>Khi BCH thông báo, quay lại trang để làm bài và nộp trước hạn. Bạn có thể giữ Zoom đang chạy.</li></ol><button onclick="guide.close()">Đã hiểu</button></dialog>
 <style>button:disabled{opacity:.6}textarea{min-height:145px}
 .exam header,.exam aside{display:none}.exam main{width:min(860px,92%);padding:0 0 36px}.exam article{display:block;background:none;overflow:visible;border:none;box-shadow:none}.exam #box{padding:0;user-select:none;-webkit-user-select:none;overflow-wrap:anywhere}.exam textarea{user-select:text;-webkit-user-select:text;scroll-margin-top:100px}
@@ -74,7 +85,18 @@ function start(d){
  scrollTo(0,0);timer=setInterval(tick,1000);tick()
 }
 </script><script>
-const rpcFrame=document.createElement('iframe'),pending=new Map();let target,originRPC;rpcFrame.hidden=true;rpcFrame.title='Kết nối dữ liệu';function msg(x){document.querySelector('output').textContent=String(x||'').replace(/^Error: /,'')}
+const rpcFrame=document.createElement('iframe'),pending=new Map();let target,originRPC;rpcFrame.hidden=true;rpcFrame.title='Kết nối dữ liệu';function msg(x){
+ const text=String(x||'').replace(/^Error: /,''),out=document.querySelector('output');
+ const closed=text.includes('Chưa mở lớp'),waiting=text.includes('Ngoài giờ làm bài')||text.includes('Chưa mở bài thu hoạch');
+ if(!document.body.classList.contains('exam')&&(closed||waiting)){
+   if(closed)out.textContent='';
+   const modal=document.getElementById('classNotice');
+   modal.querySelector('h2').textContent=closed?'Lớp chưa mở':'Chưa thể làm bài thu hoạch';
+   modal.querySelector('p').textContent=closed?'Bạn vui lòng chờ BCH Đoàn trường thông báo mở lớp rồi bấm “Kiểm tra thông tin” để điểm danh.':'Bạn đã điểm danh thành công. Hiện chưa thể truy cập bài thu hoạch. Hãy giữ trang này mở và làm bài theo thông báo của BCH Đoàn trường. Nếu đã quá hạn, vui lòng liên hệ BCH.';
+   if(!modal.open)modal.showModal();return
+ }
+ out.textContent=text
+}
 function run(cb,fail=msg){return new Proxy({},{get:(_,method)=>(...args)=>{if(!target)return fail('Đang kết nối, vui lòng thử lại sau ít giây.');let id=crypto.randomUUID();pending.set(id,{cb,fail});target.postMessage({channel:'ctd02',method,args,id},originRPC);setTimeout(()=>{if(pending.delete(id))fail('Phản hồi chậm. Vui lòng kiểm tra lại trước khi gửi tiếp.')},65000)}})}
 window.addEventListener('message',e=>{let d=e.data;if(!d||d.channel!=='ctd02'||!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin))return;if(d.ready){let w=e.source;for(let i=0;i<5&&w!==window&&w!==rpcFrame.contentWindow;i++)w=w.parent;if(w!==rpcFrame.contentWindow)return;target=e.source;originRPC=e.origin;msg('');connected();return}if(e.source!==target||e.origin!==originRPC||!pending.has(d.id))return;let {cb,fail}=pending.get(d.id);pending.delete(d.id);if(d.error)fail(d.error);else cb(d.value)});rpcFrame.src='https://script.google.com/macros/s/AKfycbys4Q5sqZziXkVk0k9tW0aF6xuBJe80MHjdbYRyHhj-n2gzLkmyaxMtRXT4XEQNfkxZtQ/exec?bridge=1';document.body.append(rpcFrame);setTimeout(()=>{if(!target)msg('Chưa kết nối được máy chủ. Kiểm tra kết nối rồi tải lại trang.')},25000)
 </script></html>
