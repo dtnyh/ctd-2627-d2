@@ -45,14 +45,45 @@ body:not(.exam) #box :is(input,button,summary){scroll-margin-top:110px}
 #box label{margin:20px 0}#box label input,#box label select,#box label textarea{margin-top:7px}#box a{display:block;padding:14px 0}output{padding-top:8px}</style><script>function connected(){startBtn.disabled=false}
 let token,fields=[],timer;function verify(){let args=[fullname.value,cls.value,dob.value.split('-').reverse().join('/')];run(r=>{if(confirm(r.join(' · ')+' — Xác nhận điểm danh?'))run(d=>{token=d.token;box.innerHTML='<output role="status"></output><h2>Đã điểm danh</h2><a target="_blank" rel="noopener">Vào Zoom</a><button onclick="run(start).begin(token)">Bắt đầu hoặc tiếp tục làm bài</button>';box.querySelector('a').href=d.zoom;msg('Tên Zoom: '+r[1]+' - '+r[0])}).identify(...args,true)}).identify(...args,false)}
 const reviewBox=document.getElementById('reviewPaper');let submitting=false,received=false;
-function send(final){
- if(received||submitting)return;
- const button=document.querySelector('.examBar button');
- if(final){reviewBox.close();submitting=true;box.inert=true;button.disabled=true;button.textContent='Đang nộp…';msg('Vui lòng giữ trang mở cho đến khi nhận được xác nhận.')}
- function fail(reason){if(received||(!final&&submitting))return;if(final){submitting=false;box.inert=false;button.disabled=false;button.textContent='Nộp lại'}msg(reason)}
- run(t=>{if(received)return;if(t!=='Đã nộp bài'){fail(t);return}
- received=true;clearInterval(timer);reviewBox.close();document.querySelector('.examBar')?.remove();box.inert=false;document.body.classList.add('received');box.replaceChildren(document.getElementById('receipt').content.cloneNode(true));box.querySelector('.receiptTop').prepend(document.querySelector('header img').cloneNode(true));box.querySelector('h2').focus();scrollTo(0,0)
- },fail).submit(token,fields.map(f=>f.value),final)
+let examNet;
+function send(final){if(examNet)examNet.send(final)}
+function networkExam(d,bar,clock,button){
+ const client=crypto.randomUUID(),now=()=>Date.now(),base=now(),stamp='warning10:'+d.attempt;
+ let end=base+d.remaining,hard=base+(d.hard??d.remaining),version=d.version,offline=null,busy=false,queued=false,want=false,next=base+27000,seq=0,warned=false,stopped=false;
+ try{warned=sessionStorage.getItem(stamp)==='1'}catch{}
+ const banner=document.createElement('aside');banner.setAttribute('role','alert');banner.style.cssText='background:#fff2cd;color:#773900;font-size:15px;line-height:1.4;text-align:center;font-weight:700;padding:10px 14px;border-bottom:1px solid #ecc568';
+ function lock(){box.inert=want||offline!==null;button.disabled=box.inert;if(box.inert&&reviewBox.open)reviewBox.close();button.textContent=want?'Đang nộp…':'Nộp bài'}
+ function lost(){if(received||stopped)return;if(offline===null)offline=now();lock();msg(want?'Đang chờ xác nhận nộp bài. Máy chủ sẽ chốt bản đã lưu khi đến hạn chung.':'Mất kết nối · Tạm dừng làm bài. Hạn chung vẫn áp dụng. Hệ thống sẽ tự kết nối lại.');next=now()+5000}
+ function finish(){ received=true;clearInterval(timer);reviewBox.close();document.querySelector('.examBar')?.remove();box.inert=false;document.body.classList.add('received');box.replaceChildren(document.getElementById('receipt').content.cloneNode(true));box.querySelector('.receiptTop').prepend(document.querySelector('header img').cloneNode(true));box.querySelector('h2').focus();scrollTo(0,0)
+}
+ function sync(final){
+ if(received||stopped)return;if(final){want=true;lock();msg('Đang gửi bài…')}
+ if(!navigator.onLine){lost();return}if(busy){queued=true;return}
+ busy=true;queued=false;const versionAtSend=version,started=now(),id=++seq,gap=offline===null?0:Math.floor(started-offline),sentFinal=want;
+ const slow=setTimeout(()=>{if(id===seq&&busy)lost()},12000);
+ function fail(reason){if(received||id!==seq)return;clearTimeout(slow);busy=false;
+ const text=String(reason);if(/xác minh lại|đặt lại|Lượt thi đã thay đổi|Chưa bắt đầu/.test(text)){stopped=true;box.inert=true;button.disabled=true;msg(text+' Tải lại trang và xác minh để tiếp tục.');return}
+ if(text.includes('độ dài')){want=false;offline=null;lock();msg('Câu trả lời quá dài. Vui lòng rút ngắn để lưu.');next=now()+15000;return}lost()}
+ run(t=>{if(id!==seq||received)return;clearTimeout(slow);busy=false;
+ if(t==='Đã nộp bài'){finish();return}
+ if(!t||!Number.isFinite(t.remaining))return fail(t);
+ version=t.version;hard=Math.min(hard,now()+t.hard);end=Math.min(hard,now()+t.remaining);
+ if(!navigator.onLine){lost();return}
+ if(t.conflict&&offline!==null&&t.version===versionAtSend+1&&t.sameClient){next=now();return}if(t.conflict){stopped=true;box.inert=true;button.disabled=true;msg('Bài đã được lưu ở phiên khác. Tải lại trang để tiếp tục từ bản trên máy chủ.');return}
+ if(offline!==null&&offline>started){offline=null;next=now();lock();return}
+ offline=null;next=now()+Math.min(26000,Math.max(4000,t.remaining/2));lock();msg('Đã lưu lúc '+new Date().toLocaleTimeString('vi-VN'));
+ if(queued||want&&!sentFinal)sync(want)
+ },fail).submit(token,fields.map(f=>f.value),sentFinal,{attempt:d.attempt,version,gap,client})
+ }
+ function tick(){if(received||stopped)return;const t=now(),left=Math.min(hard-t,end-(offline??t)),sec=Math.max(0,Math.ceil(left/1000));clock.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');clock.style.color=sec<=60?'#bd2424':'';
+ if(!warned&&offline===null&&sec>0&&sec<=600&&!want){warned=true;try{sessionStorage.setItem(stamp,'1')}catch{}banner.textContent='Còn 10 phút cuối. Hãy kiểm tra các câu chưa trả lời trước khi nộp bài.';if(sec<595)banner.textContent='Còn dưới 10 phút. Hãy kiểm tra bài trước khi nộp.';bar.prepend(banner);setTimeout(()=>banner.remove(),10000)}
+ if(!sec&&!want){sync(true);return}
+ if(!navigator.onLine){if(offline===null)lost();if(t>=hard)msg('Đã hết hạn chung. Máy chủ chốt bản lưu gần nhất. Đang chờ kết nối để xác nhận.');return}
+ if(!busy&&t>=next)sync(want)
+ }
+ window.addEventListener('offline',lost);window.addEventListener('online',()=>{if(!received&&!stopped)sync(want||now()>=hard)});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!busy&&offline===null)sync(want);else tick()});
+ return {send:sync,tick}
 }
 function start(d){
  if(document.body.classList.contains('exam'))return;
@@ -94,8 +125,7 @@ function start(d){
  reviewBox.querySelector('p').textContent=(left?'Bạn đã hoàn thành '+done+'/'+total+' câu. Bạn có thể quay lại để hoàn thành các câu còn thiếu ý hoặc chưa trả lời.':'Bạn đã trả lời đủ '+total+' câu.')+' Sau khi nộp, bạn sẽ không thể sửa bài.';
  reviewBox.showModal()
  };
- const end=Date.now()+Number(d.remaining)-2000;function tick(){const sec=Math.max(0,Math.ceil((end-Date.now())/1000));clock.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');if(sec<=60)clock.style.color='#bd2424';if(sec===0){clearInterval(timer);clearTimeout(task);send(true)}}
- scrollTo(0,0);timer=setInterval(tick,1000);tick()
+ examNet=networkExam(d,bar,clock,submitBtn);scrollTo(0,0);timer=setInterval(examNet.tick,500);examNet.tick()
 }
 </script><script>
 const rpcFrame=document.createElement('iframe'),pending=new Map();let target,originRPC;rpcFrame.hidden=true;rpcFrame.title='Kết nối dữ liệu';function msg(x){
